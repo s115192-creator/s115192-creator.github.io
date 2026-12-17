@@ -65,7 +65,7 @@
     #overlay {
       position: absolute;
       inset: 0;
-      background: rgba(51, 65, 85, 0.75);
+      background: rgba(51, 65, 85, 0.78);
       backdrop-filter: blur(8px);
       display: flex;
       flex-direction: column;
@@ -225,6 +225,22 @@
   let shakeTime = 0;
   let keys = { left: false, right: false };
 
+  // 相容所有瀏覽器的圓角矩形函式
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function getLeaderboard() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -241,7 +257,8 @@
     const isNewRecord = newScore > prevBest;
     const entryId = Date.now();
     const now = new Date();
-    const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const dateStr = (now.getMonth() + 1) + "/" + now.getDate() + " " +
+      String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
 
     list.push({ id: entryId, score: newScore, date: dateStr });
     list.sort((a, b) => b.score - a.score);
@@ -254,22 +271,20 @@
     return { isNewRecord, latestId: entryId };
   }
 
-  function renderLeaderboard(highlightId = null) {
+  function renderLeaderboard(highlightId) {
     const list = getLeaderboard();
     if (list.length === 0) {
-      rankListEl.innerHTML = `<li class="rank-empty">尚無挑戰紀錄，快來搶下第一名！</li>`;
+      rankListEl.innerHTML = '<li class="rank-empty">尚無挑戰紀錄，快來搶下第一名！</li>';
       return;
     }
 
     const medals = ["🥇", "🥈", "🥉", "4.", "5."];
     rankListEl.innerHTML = list.map((item, idx) => {
       const isHighlight = item.id === highlightId ? "highlight" : "";
-      return `
-        <li class="rank-item ${isHighlight}">
-          <span>${medals[idx]} <b>${item.score}</b> 分</span>
-          <span style="opacity:0.8;font-size:12px;">${item.date}</span>
-        </li>
-      `;
+      return '<li class="rank-item ' + isHighlight + '">' +
+        '<span>' + medals[idx] + ' <b>' + item.score + '</b> 分</span>' +
+        '<span style="opacity:0.8;font-size:12px;">' + item.date + '</span>' +
+        '</li>';
     }).join("");
   }
 
@@ -279,7 +294,6 @@
     { x: 390, y: 75, scale: 0.8, speed: 0.24 }
   ];
 
-  // 放大恐龍尺寸並調整站位
   const dino = {
     x: canvas.width / 2 - 48,
     y: canvas.height - 122,
@@ -297,7 +311,7 @@
 
   function updateHUD() {
     scoreEl.textContent = score;
-    speedTagEl.textContent = `${getSpeedMultiplier().toFixed(2).replace(/\.00$/, ".0")}x`;
+    speedTagEl.textContent = getSpeedMultiplier().toFixed(2).replace(/\.00$/, ".0") + "x";
     livesEl.textContent = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, 3 - lives));
   }
 
@@ -320,35 +334,37 @@
 
   function gameOver() {
     isPlaying = false;
-    const { isNewRecord, latestId } = saveScoreToLeaderboard(score);
-    renderLeaderboard(latestId);
+    const result = saveScoreToLeaderboard(score);
+    renderLeaderboard(result.latestId);
 
     overlayTitle.textContent = "💥 冒險結束";
-    recordBadgeContainer.innerHTML = isNewRecord
-      ? `<div class="new-record-badge">🎉 刷新最高紀錄！</div>`
+    recordBadgeContainer.innerHTML = result.isNewRecord
+      ? '<div class="new-record-badge">🎉 刷新最高紀錄！</div>'
       : "";
-    overlayDesc.innerHTML = `本次得分：<strong style="font-size:22px;color:#fef08a;">${score}</strong> 分 ｜ 最高速度：<b>${getSpeedMultiplier().toFixed(2)}x</b>`;
+    overlayDesc.innerHTML = '本次得分：<strong style="font-size:22px;color:#fef08a;">' + score +
+      '</strong> 分 ｜ 最高速度：<b>' + getSpeedMultiplier().toFixed(2) + 'x</b>';
     startBtn.textContent = "再玩一次";
     overlay.classList.remove("hidden");
   }
 
-  function createParticles(x, y, color, count = 14) {
+  function createParticles(x, y, color, count) {
+    count = count || 14;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const speed = 2 + Math.random() * 4;
       particles.push({
-        x, y,
+        x: x, y: y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 1.5,
         radius: 3 + Math.random() * 3.5,
-        color,
+        color: color,
         alpha: 1
       });
     }
   }
 
   function addFloatingText(x, y, text, color) {
-    floatingTexts.push({ x, y, text, color, alpha: 1, vy: -1.6 });
+    floatingTexts.push({ x: x, y: y, text: text, color: color, alpha: 1, vy: -1.6 });
   }
 
   function spawnItem() {
@@ -360,7 +376,7 @@
 
     if (isBomb) {
       items.push({
-        x, y: -40, size,
+        x: x, y: -40, size: size,
         isBomb: true,
         icon: "💣",
         color: "#475569",
@@ -371,7 +387,7 @@
     } else {
       const fruit = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
       items.push({
-        x, y: -40, size,
+        x: x, y: -40, size: size,
         isBomb: false,
         icon: fruit.icon,
         color: fruit.color,
@@ -431,7 +447,7 @@
     const bob = Math.sin(dino.stepPhase) * 3.5;
 
     ctx.translate(cx, cy + bob);
-    ctx.scale(dino.facing * 1.45, 1.45); // 放大 1.45 倍繪製
+    ctx.scale(dino.facing * 1.45, 1.45);
 
     if (dino.hurtFlash > 0 && Math.floor(frameCount / 3) % 2 === 0) {
       ctx.globalAlpha = 0.55;
@@ -443,10 +459,10 @@
     ctx.ellipse(0, 26 - bob / 1.45, 24, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 深綠色配色設定
-    const mainGreen = "#166534";     // 深綠主體
-    const lightBelly = "#4ade80";    // 亮綠肚子增加層次
-    const darkSpike = "#14532d";     // 更深綠背鰭與輪廓
+    // 深綠色配色
+    const mainGreen = "#166534";
+    const lightBelly = "#4ade80";
+    const darkSpike = "#14532d";
 
     // 尾巴
     ctx.fillStyle = mainGreen;
@@ -481,11 +497,9 @@
       ctx.fill();
     });
 
-    // 頭
+    // 頭（改用相容版 drawRoundRect）
     ctx.fillStyle = mainGreen;
-    ctx.beginPath();
-    ctx.roundRect(-10, -24, 30, 22, 10);
-    ctx.fill();
+    drawRoundRect(-10, -24, 30, 22, 10);
 
     // 腮紅
     ctx.fillStyle = "rgba(244, 114, 182, 0.55)";
@@ -516,17 +530,13 @@
 
     // 小手
     ctx.fillStyle = mainGreen;
-    ctx.beginPath();
-    ctx.roundRect(10, 4, 9, 5, 3);
-    ctx.fill();
+    drawRoundRect(10, 4, 9, 5, 2.5);
 
     // 腳
     const legOffset = Math.sin(dino.stepPhase) * 3;
     ctx.fillStyle = darkSpike;
-    ctx.beginPath();
-    ctx.roundRect(-12, 22 + legOffset, 9, 7, 3);
-    ctx.roundRect(2, 22 - legOffset, 9, 7, 3);
-    ctx.fill();
+    drawRoundRect(-12, 22 + legOffset, 9, 7, 3);
+    drawRoundRect(2, 22 - legOffset, 9, 7, 3);
 
     ctx.restore();
   }
@@ -534,7 +544,6 @@
   function update() {
     frameCount++;
 
-    // 移動控制
     let moving = false;
     if (keys.left) {
       dino.x -= dino.speed;
@@ -551,7 +560,6 @@
     if (dino.hurtFlash > 0) dino.hurtFlash--;
     if (shakeTime > 0) shakeTime--;
 
-    // 生成物品
     spawnTimer++;
     const spawnInterval = Math.max(24, 52 / getSpeedMultiplier());
     if (spawnTimer >= spawnInterval) {
@@ -559,7 +567,6 @@
       spawnItem();
     }
 
-    // 更新物品與碰撞
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       it.y += it.speed;
@@ -600,7 +607,6 @@
       }
     }
 
-    // 粒子
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx;
@@ -610,7 +616,6 @@
       if (p.alpha <= 0) particles.splice(i, 1);
     }
 
-    // 飄浮文字
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const t = floatingTexts[i];
       t.y += t.vy;
@@ -627,7 +632,6 @@
 
     drawBackground();
 
-    // 畫掉落物
     items.forEach(it => {
       ctx.save();
       ctx.translate(it.x + it.size / 2, it.y + it.size / 2);
@@ -641,7 +645,6 @@
 
     drawDino();
 
-    // 畫粒子
     particles.forEach(p => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.alpha);
@@ -652,7 +655,6 @@
       ctx.restore();
     });
 
-    // 畫飄浮文字
     floatingTexts.forEach(t => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, t.alpha);
@@ -676,7 +678,6 @@
     requestAnimationFrame(gameLoop);
   }
 
-  // 鍵盤操作
   window.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
@@ -686,7 +687,6 @@
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
   });
 
-  // 觸控 / 滑鼠拖曳操作
   function moveToClientX(clientX) {
     if (!isPlaying) return;
     const rect = canvas.getBoundingClientRect();
@@ -707,7 +707,6 @@
 
   startBtn.addEventListener("click", startGame);
 
-  // 初始化畫面
   renderLeaderboard();
   drawBackground();
   drawDino();
